@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Players - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="players-page">
+    <h2>Player Management</h2>
+    
+    <div class="add-player-section">
+        <h3>Add New Player</h3>
+        <form method="POST" class="player-form">
+            <div class="form-group">
+                <label for="name">Player Name *</label>
+                <input type="text" id="name" name="name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="position">Position *</label>
+                <input type="text" id="position" name="position" required placeholder="QB, RB, WR, TE, K, DEF">
+            </div>
+            
+            <div class="form-group">
+                <label for="nfl_team">NFL Team *</label>
+                <input type="text" id="nfl_team" name="nfl_team" required placeholder="e.g., KC, BUF, SF">
+            </div>
+            
+            <div class="form-group">
+                <label for="current_team">Current Fantasy Team</label>
+                <input type="text" id="current_team" name="current_team" placeholder="Team 1, Team 2, etc.">
+            </div>
+            
+            <button type="submit" class="btn btn-primary">Add Player</button>
+        </form>
+    </div>
+    
+    <div class="players-list-section">
+        <h3>All Players ({{ state.players|length }})</h3>
+        
+        {% if state.players %}
+        <div class="players-table-container">
+            <table class="players-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Position</th>
+                        <th>NFL Team</th>
+                        <th>Current Team</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for player in state.players %}
+                    <tr>
+                        <td>{{ player.name }}</td>
+                        <td>{{ player.position }}</td>
+                        <td>{{ player.nfl_team }}</td>
+                        <td>{{ player.current_team or '-' }}</td>
+                        <td>
+                            <span class="status-badge status-{{ player.status.value }}">
+                                {{ player.status.value.replace('_', ' ').title() }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-state">No players added yet. Add your first player above!</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

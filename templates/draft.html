@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Draft - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="draft-page">
+    <h2>Snake Draft</h2>
+    
+    <div class="draft-status">
+        <div class="status-info">
+            <div class="status-item">
+                <strong>Current Pick:</strong> #{{ state.current_pick + 1 }}
+            </div>
+            <div class="status-item">
+                <strong>Round:</strong> {{ current_round }}, Pick {{ pick_in_round }}
+            </div>
+            <div class="status-item">
+                <strong>On the Clock:</strong> 
+                <span class="current-team-name">{{ current_team or 'Draft Complete' }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="draft-order-section">
+        <h3>Draft Order</h3>
+        <div class="draft-order-list">
+            {% for team_name in state.draft_order %}
+            <div class="draft-order-item {% if team_name == current_team %}active{% endif %}">
+                <span class="order-number">{{ loop.index }}</span>
+                <span class="team-name">{{ team_name }}</span>
+                {% for t in state.teams %}
+                    {% if t.name == team_name %}
+                    <span class="pick-count">({{ t.draft_picks|length }} picks)</span>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="available-players-section">
+        <h3>Available Players ({{ available_players|length }})</h3>
+        {% if available_players and current_team %}
+        <div class="players-grid">
+            {% for player in available_players %}
+            <div class="player-card">
+                <div class="player-info">
+                    <strong>{{ player.name }}</strong>
+                    <span>{{ player.position }} - {{ player.nfl_team }}</span>
+                </div>
+                <form method="POST">
+                    <input type="hidden" name="player_id" value="{{ player.id }}">
+                    <button type="submit" class="btn btn-primary">Draft</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% elif not current_team %}
+        <p class="empty-state">Draft complete! All players have been drafted.</p>
+        {% else %}
+        <p class="empty-state">No available players remaining.</p>
+        {% endif %}
+    </div>
+    
+    <div class="draft-results-section">
+        <h3>Draft Results</h3>
+        {% if state.teams %}
+        <div class="draft-results">
+            {% for team in state.teams %}
+            <div class="team-draft-results">
+                <h4>{{ team.name }}</h4>
+                {% if team.draft_picks %}
+                <div class="drafted-players">
+                    {% for pick_id in team.draft_picks %}
+                        {% for p in state.players %}
+                            {% if p.id == pick_id %}
+                            <div class="drafted-player">
+                                <span class="pick-number">#{{ p.draft_pick_number }}</span>
+                                <span>{{ p.name }} ({{ p.position }} - {{ p.nfl_team }})</span>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-state">No picks yet.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

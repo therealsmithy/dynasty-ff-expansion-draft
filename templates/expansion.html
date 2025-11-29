@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Expansion Picks - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="expansion-page">
+    <h2>Expansion Team Picks</h2>
+    <p class="page-description">Each expansion team picks 4 players from the unprotected pool.</p>
+    
+    {% if expansion_teams %}
+    <div class="expansion-teams-section">
+        {% for team in expansion_teams %}
+        <div class="expansion-team-section">
+            <div class="team-header">
+                <h3>{{ team.name }}</h3>
+                <span class="pick-count">Picks: {{ team.expansion_picks|length }}/4</span>
+            </div>
+            
+            <div class="selected-picks">
+                <h4>Selected Players</h4>
+                {% if team.expansion_picks %}
+                <div class="picks-list">
+                    {% for pick_id in team.expansion_picks %}
+                        {% for p in state.players %}
+                            {% if p.id == pick_id %}
+                            <div class="pick-badge">
+                                <span>{{ p.name }} ({{ p.position }} - {{ p.nfl_team }})</span>
+                                <form method="POST" style="display: inline;">
+                                    <input type="hidden" name="team_name" value="{{ team.name }}">
+                                    <input type="hidden" name="player_id" value="{{ p.id }}">
+                                    <input type="hidden" name="action" value="remove">
+                                    <button type="submit" class="btn-remove">×</button>
+                                </form>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-state">No picks made yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div class="available-players-section">
+        <h3>Available Players ({{ available_players|length }})</h3>
+        {% if available_players %}
+        <div class="players-grid">
+            {% for player in available_players %}
+            <div class="player-card">
+                <div class="player-info">
+                    <strong>{{ player.name }}</strong>
+                    <span>{{ player.position }} - {{ player.nfl_team }}</span>
+                    {% if player.current_team %}
+                    <span class="previous-team">From: {{ player.current_team }}</span>
+                    {% endif %}
+                </div>
+                <div class="pick-buttons">
+                    {% for team in expansion_teams %}
+                        {% set can_pick = team.expansion_picks|length < 4 %}
+                        {% set already_picked = False %}
+                        {% for pick_id in team.expansion_picks %}
+                            {% if pick_id == player.id %}
+                                {% set already_picked = True %}
+                            {% endif %}
+                        {% endfor %}
+                        {% if can_pick and not already_picked %}
+                        <form method="POST" style="display: inline;">
+                            <input type="hidden" name="team_name" value="{{ team.name }}">
+                            <input type="hidden" name="player_id" value="{{ player.id }}">
+                            <input type="hidden" name="action" value="add">
+                            <button type="submit" class="btn btn-sm btn-primary">{{ team.name }}</button>
+                        </form>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">No available players. All players have been kept or picked.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty-state">Expansion teams will be created automatically when you visit this page.</p>
+    {% endif %}
+</div>
+{% endblock %}
+

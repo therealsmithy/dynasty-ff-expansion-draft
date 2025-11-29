@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h2>Draft Dashboard</h2>
+    
+    <div class="status-cards">
+        <div class="status-card">
+            <h3>Current Phase</h3>
+            <p class="phase-name">{{ state.current_phase.value.title() }}</p>
+        </div>
+        
+        <div class="status-card">
+            <h3>Total Players</h3>
+            <p class="stat-number">{{ state.players|length }}</p>
+        </div>
+        
+        <div class="status-card">
+            <h3>Available Players</h3>
+            <p class="stat-number">
+                {% set count = 0 %}
+                {% for p in state.players %}
+                    {% if p.status.value == 'available' %}
+                        {% set count = count + 1 %}
+                    {% endif %}
+                {% endfor %}
+                {{ count }}
+            </p>
+        </div>
+        
+        <div class="status-card">
+            <h3>Teams</h3>
+            <p class="stat-number">{{ state.teams|length }}</p>
+        </div>
+    </div>
+    
+    <div class="phase-progress">
+        <h3>Phase Progress</h3>
+        <div class="progress-steps">
+            <div class="progress-step {% if state.current_phase.value == 'players' %}active{% endif %}">
+                <span class="step-number">1</span>
+                <span class="step-label">Add Players</span>
+            </div>
+            <div class="progress-step {% if state.current_phase.value == 'keepers' %}active{% endif %}">
+                <span class="step-number">2</span>
+                <span class="step-label">Select Keepers</span>
+            </div>
+            <div class="progress-step {% if state.current_phase.value == 'expansion' %}active{% endif %}">
+                <span class="step-number">3</span>
+                <span class="step-label">Expansion Picks</span>
+            </div>
+            <div class="progress-step {% if state.current_phase.value == 'draft' %}active{% endif %}">
+                <span class="step-number">4</span>
+                <span class="step-label">Draft</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="quick-actions">
+        <h3>Quick Actions</h3>
+        <div class="action-buttons">
+            <a href="{{ url_for('players') }}" class="btn btn-primary">Manage Players</a>
+            <a href="{{ url_for('keepers') }}" class="btn btn-primary">Select Keepers</a>
+            <a href="{{ url_for('expansion') }}" class="btn btn-primary">Expansion Picks</a>
+            <a href="{{ url_for('draft') }}" class="btn btn-primary">Start Draft</a>
+        </div>
+    </div>
+    
+    {% if state.teams %}
+    <div class="teams-overview">
+        <h3>Teams Overview</h3>
+        <div class="teams-grid">
+            {% for team in state.teams %}
+            <div class="team-card">
+                <h4>{{ team.name }}</h4>
+                <p class="team-type">{{ team.type.value.title() }}</p>
+                <div class="team-stats">
+                    <span>Keepers: {{ team.keepers|length }}/4</span>
+                    {% if team.type.value == 'expansion' %}
+                    <span>Expansion Picks: {{ team.expansion_picks|length }}/4</span>
+                    {% endif %}
+                    <span>Draft Picks: {{ team.draft_picks|length }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Keepers - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="keepers-page">
+    <h2>Keeper Selection</h2>
+    <p class="page-description">Each existing team selects 4 keepers from their roster.</p>
+    
+    {% if existing_teams %}
+    <div class="teams-keepers-section">
+        {% for team in existing_teams %}
+        <div class="team-keeper-section">
+            <div class="team-header">
+                <h3>{{ team.name }}</h3>
+                <span class="keeper-count">Keepers: {{ team.keepers|length }}/4</span>
+            </div>
+            
+            <div class="team-players">
+                <h4>Available Players</h4>
+                {% if players_by_team[team.name] %}
+                <div class="players-grid">
+                    {% for player in players_by_team[team.name] %}
+                    {% set is_keeper = player.id in team.keepers %}
+                    <div class="player-card {% if is_keeper %}selected{% endif %}">
+                        <div class="player-info">
+                            <strong>{{ player.name }}</strong>
+                            <span>{{ player.position }} - {{ player.nfl_team }}</span>
+                        </div>
+                        {% if not is_keeper %}
+                            {% if team.keepers|length < 4 %}
+                            <form method="POST" style="display: inline;">
+                                <input type="hidden" name="team_name" value="{{ team.name }}">
+                                <input type="hidden" name="player_id" value="{{ player.id }}">
+                                <input type="hidden" name="action" value="add">
+                                <button type="submit" class="btn btn-sm btn-primary">Keep</button>
+                            </form>
+                            {% else %}
+                            <button class="btn btn-sm btn-disabled" disabled>Max Keepers</button>
+                            {% endif %}
+                        {% else %}
+                        <form method="POST" style="display: inline;">
+                            <input type="hidden" name="team_name" value="{{ team.name }}">
+                            <input type="hidden" name="player_id" value="{{ player.id }}">
+                            <input type="hidden" name="action" value="remove">
+                            <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-state">No players assigned to this team yet. Assign players in the Players page.</p>
+                {% endif %}
+            </div>
+            
+            <div class="selected-keepers">
+                <h4>Selected Keepers</h4>
+                {% if team.keepers %}
+                <div class="keepers-list">
+                    {% for keeper_id in team.keepers %}
+                        {% for p in state.players %}
+                            {% if p.id == keeper_id %}
+                            <div class="keeper-badge">
+                                {{ p.name }} ({{ p.position }})
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-state">No keepers selected yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-state">No teams initialized. Teams will be created automatically when you visit this page.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
