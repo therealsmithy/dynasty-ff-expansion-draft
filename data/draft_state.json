@@ -1,0 +1,83 @@
+{
+  "current_phase": "players",
+  "draft_order": [],
+  "current_pick": 0,
+  "teams": [
+    {
+      "name": "Team 1",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 2",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 3",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 4",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 5",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 6",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 7",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Team 8",
+      "type": "existing",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Expansion Team 1",
+      "type": "expansion",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    },
+    {
+      "name": "Expansion Team 2",
+      "type": "expansion",
+      "keepers": [],
+      "expansion_picks": [],
+      "draft_picks": []
+    }
+  ],
+  "players": [],
+  "expansion_pick_order": [
+    "Expansion Team 1",
+    "Expansion Team 2"
+  ],
+  "expansion_current_pick": 0
+}
