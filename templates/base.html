@@ -11,22 +11,20 @@
         <div class="nav-container">
             <h1 class="nav-title">Fantasy Football Expansion Draft</h1>
             <ul class="nav-menu">
-                <li><a href="{{ url_for('index') }}" class="nav-link">Dashboard</a></li>
-                <li><a href="{{ url_for('players') }}" class="nav-link">Players</a></li>
-                <li><a href="{{ url_for('keepers') }}" class="nav-link">Keepers</a></li>
+                <li><a href="{{ url_for('index') }}" class="nav-link">Setup</a></li>
+                <li><a href="{{ url_for('teams') }}" class="nav-link">Teams</a></li>
                 <li><a href="{{ url_for('expansion') }}" class="nav-link">Expansion</a></li>
+                <li><a href="{{ url_for('draft_order') }}" class="nav-link">Draft Order</a></li>
                 <li><a href="{{ url_for('draft') }}" class="nav-link">Draft</a></li>
             </ul>
         </div>
     </nav>
-    
+
     <main class="main-content">
         {% block content %}{% endblock %}
     </main>
-    
+
     <script src="{{ url_for('static', filename='script.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
-
-

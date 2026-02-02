@@ -5,91 +5,262 @@
 {% block content %}
 <div class="draft-page">
     <h2>Snake Draft</h2>
-    
-    <div class="draft-status">
-        <div class="status-info">
-            <div class="status-item">
-                <strong>Current Pick:</strong> #{{ state.current_pick + 1 }}
-            </div>
-            <div class="status-item">
-                <strong>Round:</strong> {{ current_round }}, Pick {{ pick_in_round }}
-            </div>
-            <div class="status-item">
-                <strong>On the Clock:</strong> 
-                <span class="current-team-name">{{ current_team or 'Draft Complete' }}</span>
-            </div>
-        </div>
+
+    {% if current_team %}
+    <div class="on-the-clock">
+        <div class="clock-label">On the Clock</div>
+        <div class="clock-team">{{ current_team }}</div>
+        <div class="clock-pick">Round {{ current_round }}, Pick {{ pick_in_round }} (Overall #{{ state.current_pick + 1 }})</div>
     </div>
-    
-    <div class="draft-order-section">
-        <h3>Draft Order</h3>
-        <div class="draft-order-list">
-            {% for team_name in state.draft_order %}
-            <div class="draft-order-item {% if team_name == current_team %}active{% endif %}">
-                <span class="order-number">{{ loop.index }}</span>
-                <span class="team-name">{{ team_name }}</span>
-                {% for t in state.teams %}
-                    {% if t.name == team_name %}
-                    <span class="pick-count">({{ t.draft_picks|length }} picks)</span>
-                    {% endif %}
-                {% endfor %}
-            </div>
-            {% endfor %}
-        </div>
+    {% else %}
+    <div class="draft-complete">
+        <h3>Draft Complete!</h3>
+        <p>All picks have been made.</p>
     </div>
-    
-    <div class="available-players-section">
-        <h3>Available Players ({{ available_players|length }})</h3>
-        {% if available_players and current_team %}
-        <div class="players-grid">
-            {% for player in available_players %}
-            <div class="player-card">
-                <div class="player-info">
-                    <strong>{{ player.name }}</strong>
-                    <span>{{ player.position }} - {{ player.nfl_team }}</span>
-                </div>
-                <form method="POST">
-                    <input type="hidden" name="player_id" value="{{ player.id }}">
-                    <button type="submit" class="btn btn-primary">Draft</button>
-                </form>
-            </div>
-            {% endfor %}
-        </div>
-        {% elif not current_team %}
-        <p class="empty-state">Draft complete! All players have been drafted.</p>
-        {% else %}
-        <p class="empty-state">No available players remaining.</p>
-        {% endif %}
-    </div>
-    
-    <div class="draft-results-section">
-        <h3>Draft Results</h3>
-        {% if state.teams %}
-        <div class="draft-results">
+    {% endif %}
+
+    <div class="draft-layout">
+        <div class="teams-sidebar">
+            <h3>Teams</h3>
             {% for team in state.teams %}
-            <div class="team-draft-results">
-                <h4>{{ team.name }}</h4>
-                {% if team.draft_picks %}
-                <div class="drafted-players">
+            <div class="team-card {% if team.name == current_team %}active{% endif %}">
+                <div class="team-header">
+                    <span class="team-name">{{ team.name }}</span>
+                    <span class="pick-count">{{ team.draft_picks|length }} picks</span>
+                </div>
+                <div class="team-roster">
+                    {% for pick_id in team.keepers %}
+                    {% set player = state.get_player_by_id(pick_id) %}
+                    {% if player %}
+                    <div class="roster-player keeper">
+                        <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="keeper-tag">K</span>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    {% for pick_id in team.expansion_picks %}
+                    {% set player = state.get_player_by_id(pick_id) %}
+                    {% if player %}
+                    <div class="roster-player expansion">
+                        <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="exp-tag">E</span>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
                     {% for pick_id in team.draft_picks %}
-                        {% for p in state.players %}
-                            {% if p.id == pick_id %}
-                            <div class="drafted-player">
-                                <span class="pick-number">#{{ p.draft_pick_number }}</span>
-                                <span>{{ p.name }} ({{ p.position }} - {{ p.nfl_team }})</span>
-                            </div>
-                            {% endif %}
-                        {% endfor %}
+                    {% set player = state.get_player_by_id(pick_id) %}
+                    {% if player %}
+                    <div class="roster-player drafted">
+                        <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="pick-num">#{{ player.draft_pick_number }}</span>
+                    </div>
+                    {% endif %}
                     {% endfor %}
                 </div>
-                {% else %}
-                <p class="empty-state">No picks yet.</p>
-                {% endif %}
             </div>
             {% endfor %}
         </div>
-        {% endif %}
+
+        <div class="players-section">
+            <h3>Available Players ({{ available_players|length }})</h3>
+            {% if current_team %}
+            <div class="search-box">
+                <input type="text" id="player-search" placeholder="Search players..." oninput="filterPlayers()">
+                <select id="position-filter" onchange="filterPlayers()">
+                    <option value="">All Positions</option>
+                    <option value="QB">QB</option>
+                    <option value="RB">RB</option>
+                    <option value="WR">WR</option>
+                    <option value="TE">TE</option>
+                    <option value="K">K</option>
+                    <option value="DEF">DEF</option>
+                </select>
+            </div>
+            <div class="player-list">
+                {% for player in nfl_players %}
+                {% if player.sleeper_id not in added_sleeper_ids %}
+                <div class="player-row"
+                     data-name="{{ player.name|lower }}"
+                     data-position="{{ player.position }}">
+                    <div class="player-info">
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="player-meta">
+                            <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                            {{ player.team or 'FA' }}
+                            {% if player.bye_week %}<span class="bye">BYE {{ player.bye_week }}</span>{% endif %}
+                        </span>
+                    </div>
+                    <form method="POST">
+                        <input type="hidden" name="action" value="pick">
+                        <input type="hidden" name="sleeper_id" value="{{ player.sleeper_id }}">
+                        <button type="submit" class="btn btn-sm btn-draft">Draft</button>
+                    </form>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-state">Draft is complete.</p>
+            {% endif %}
+        </div>
     </div>
 </div>
-{% endblock %}
 
+<style>
+.draft-page { max-width: 1200px; margin: 0 auto; }
+
+.on-the-clock {
+    background: linear-gradient(135deg, #27ae60, #2ecc71);
+    color: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    text-align: center;
+    margin-bottom: 2rem;
+}
+.clock-label { font-size: 0.9rem; opacity: 0.9; }
+.clock-team { font-size: 1.8rem; font-weight: 700; margin: 0.5rem 0; }
+.clock-pick { font-size: 0.9rem; opacity: 0.9; }
+
+.draft-complete {
+    background: #e8f5e9;
+    padding: 2rem;
+    border-radius: 8px;
+    text-align: center;
+    margin-bottom: 2rem;
+}
+.draft-complete h3 { margin-top: 0; color: #27ae60; }
+
+.draft-layout {
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 2rem;
+}
+
+.teams-sidebar {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+}
+.teams-sidebar h3 { margin-top: 0; position: sticky; top: 0; background: #f5f5f5; padding: 0.5rem 0; }
+
+.team-card {
+    background: white;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+}
+.team-card.active { border-color: #27ae60; background: #e8f5e9; }
+
+.team-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #eee;
+}
+.team-name { font-weight: 600; }
+.pick-count { color: #666; font-size: 0.8rem; }
+
+.roster-player {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+    font-size: 0.8rem;
+}
+.roster-player .player-name { flex: 1; }
+.keeper-tag, .exp-tag, .pick-num {
+    font-size: 0.7rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
+}
+.keeper-tag { background: #fff3e0; color: #e65100; }
+.exp-tag { background: #e3f2fd; color: #1565c0; }
+.pick-num { background: #e8f5e9; color: #2e7d32; }
+
+.players-section h3 { margin-top: 0; }
+
+.search-box {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.search-box input {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+.search-box select {
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.player-list {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #eee;
+}
+.player-row:hover { background: #f5f5f5; }
+.player-row.hidden { display: none; }
+
+.player-info { display: flex; flex-direction: column; gap: 0.25rem; }
+.player-name { font-weight: 500; }
+.player-meta { font-size: 0.85rem; color: #666; display: flex; gap: 0.5rem; align-items: center; }
+
+.position-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: white;
+}
+.pos-QB { background: #e74c3c; }
+.pos-RB { background: #27ae60; }
+.pos-WR { background: #3498db; }
+.pos-TE { background: #f39c12; }
+.pos-K { background: #9b59b6; }
+.pos-DEF { background: #34495e; }
+
+.bye { color: #999; font-size: 0.8rem; }
+.btn-sm { padding: 0.25rem 0.75rem; font-size: 0.85rem; }
+.btn-draft { background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer; }
+.empty-state { color: #666; text-align: center; padding: 2rem; }
+
+@media (max-width: 900px) {
+    .draft-layout { grid-template-columns: 1fr; }
+    .teams-sidebar { max-height: none; }
+}
+</style>
+
+<script>
+function filterPlayers() {
+    const search = document.getElementById('player-search').value.toLowerCase();
+    const position = document.getElementById('position-filter').value;
+
+    document.querySelectorAll('.player-row').forEach(row => {
+        const name = row.dataset.name;
+        const pos = row.dataset.position;
+        let show = true;
+        if (search && !name.includes(search)) show = false;
+        if (position && pos !== position) show = false;
+        row.classList.toggle('hidden', !show);
+    });
+}
+</script>
+{% endblock %}

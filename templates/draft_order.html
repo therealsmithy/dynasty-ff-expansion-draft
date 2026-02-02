@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Draft Order - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="draft-order-page">
+    <h2>Set Draft Order</h2>
+    <p class="subtitle">Drag teams to set the snake draft order</p>
+
+    <div class="order-container">
+        <div class="order-list" id="sortable-list">
+            {% for team_name in state.draft_order %}
+            <div class="order-item" data-team="{{ team_name }}">
+                <span class="drag-handle">⋮⋮</span>
+                <span class="order-number">{{ loop.index }}</span>
+                <span class="team-name">{{ team_name }}</span>
+                {% for t in state.teams if t.name == team_name %}
+                <span class="team-type">{{ t.type.value }}</span>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="snake-preview">
+        <h3>Snake Draft Preview</h3>
+        <div class="rounds-preview">
+            <div class="round-preview">
+                <strong>Round 1:</strong>
+                <span id="round1-preview">{{ state.draft_order|join(' → ') }}</span>
+            </div>
+            <div class="round-preview">
+                <strong>Round 2:</strong>
+                <span id="round2-preview">{{ state.draft_order|reverse|join(' → ') }}</span>
+            </div>
+            <div class="round-preview">
+                <strong>Round 3:</strong>
+                <span id="round3-preview">{{ state.draft_order|join(' → ') }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <form method="POST" id="order-form">
+            <input type="hidden" name="action" value="start_draft">
+            <input type="hidden" name="order" id="order-input" value="{{ state.draft_order|join(',') }}">
+            <button type="submit" class="btn btn-primary btn-lg">Start Draft</button>
+        </form>
+    </div>
+</div>
+
+<style>
+.draft-order-page { max-width: 600px; margin: 0 auto; }
+.subtitle { color: #666; margin-bottom: 2rem; }
+
+.order-container {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+}
+
+.order-list { padding: 0.5rem; }
+
+.order-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    margin: 0.25rem 0;
+    background: #f8f9fa;
+    border: 1px solid #eee;
+    border-radius: 6px;
+    cursor: grab;
+    user-select: none;
+}
+
+.order-item:active { cursor: grabbing; }
+.order-item.dragging { opacity: 0.5; background: #e3f2fd; }
+
+.drag-handle {
+    color: #999;
+    font-size: 1.2rem;
+    cursor: grab;
+}
+
+.order-number {
+    background: #3498db;
+    color: white;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.team-name { flex: 1; font-weight: 500; }
+
+.team-type {
+    font-size: 0.8rem;
+    color: #666;
+    background: #eee;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+}
+
+.snake-preview {
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+}
+
+.snake-preview h3 { margin-top: 0; margin-bottom: 1rem; }
+
+.round-preview {
+    margin: 0.5rem 0;
+    font-size: 0.9rem;
+}
+
+.round-preview strong { color: #333; }
+.round-preview span { color: #666; }
+
+.form-actions { text-align: center; }
+.btn-lg { padding: 0.75rem 2rem; font-size: 1.1rem; }
+</style>
+
+<script>
+const list = document.getElementById('sortable-list');
+let draggedItem = null;
+
+list.addEventListener('dragstart', (e) => {
+    if (e.target.classList.contains('order-item')) {
+        draggedItem = e.target;
+        e.target.classList.add('dragging');
+    }
+});
+
+list.addEventListener('dragend', (e) => {
+    if (e.target.classList.contains('order-item')) {
+        e.target.classList.remove('dragging');
+        updateOrder();
+    }
+});
+
+list.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    const afterElement = getDragAfterElement(list, e.clientY);
+    if (draggedItem) {
+        if (afterElement == null) {
+            list.appendChild(draggedItem);
+        } else {
+            list.insertBefore(draggedItem, afterElement);
+        }
+    }
+});
+
+function getDragAfterElement(container, y) {
+    const elements = [...container.querySelectorAll('.order-item:not(.dragging)')];
+    return elements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) {
+            return { offset: offset, element: child };
+        } else {
+            return closest;
+        }
+    }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+// Make items draggable
+document.querySelectorAll('.order-item').forEach(item => {
+    item.draggable = true;
+});
+
+function updateOrder() {
+    const items = document.querySelectorAll('.order-item');
+    const order = [];
+
+    items.forEach((item, index) => {
+        order.push(item.dataset.team);
+        item.querySelector('.order-number').textContent = index + 1;
+    });
+
+    document.getElementById('order-input').value = order.join(',');
+
+    // Update preview
+    document.getElementById('round1-preview').textContent = order.join(' → ');
+    document.getElementById('round2-preview').textContent = [...order].reverse().join(' → ');
+    document.getElementById('round3-preview').textContent = order.join(' → ');
+}
+</script>
+{% endblock %}

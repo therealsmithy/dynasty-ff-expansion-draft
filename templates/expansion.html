@@ -5,87 +5,227 @@
 {% block content %}
 <div class="expansion-page">
     <h2>Expansion Team Picks</h2>
-    <p class="page-description">Each expansion team picks 4 players from the unprotected pool.</p>
-    
-    {% if expansion_teams %}
-    <div class="expansion-teams-section">
-        {% for team in expansion_teams %}
-        <div class="expansion-team-section">
-            <div class="team-header">
-                <h3>{{ team.name }}</h3>
-                <span class="pick-count">Picks: {{ team.expansion_picks|length }}/4</span>
-            </div>
-            
-            <div class="selected-picks">
-                <h4>Selected Players</h4>
-                {% if team.expansion_picks %}
-                <div class="picks-list">
-                    {% for pick_id in team.expansion_picks %}
-                        {% for p in state.players %}
-                            {% if p.id == pick_id %}
-                            <div class="pick-badge">
-                                <span>{{ p.name }} ({{ p.position }} - {{ p.nfl_team }})</span>
-                                <form method="POST" style="display: inline;">
-                                    <input type="hidden" name="team_name" value="{{ team.name }}">
-                                    <input type="hidden" name="player_id" value="{{ p.id }}">
-                                    <input type="hidden" name="action" value="remove">
-                                    <button type="submit" class="btn-remove">×</button>
-                                </form>
-                            </div>
-                            {% endif %}
-                        {% endfor %}
-                    {% endfor %}
-                </div>
-                {% else %}
-                <p class="empty-state">No picks made yet.</p>
-                {% endif %}
-            </div>
-        </div>
-        {% endfor %}
+
+    {% if current_team %}
+    <div class="on-the-clock">
+        <div class="clock-label">On the Clock</div>
+        <div class="clock-team">{{ current_team }}</div>
+        <div class="clock-pick">Pick {{ state.expansion_current_pick + 1 }} of {{ state.get_expansion_teams()|length * state.config.expansion_picks_per_team }}</div>
     </div>
-    
-    <div class="available-players-section">
-        <h3>Available Players ({{ available_players|length }})</h3>
-        {% if available_players %}
-        <div class="players-grid">
-            {% for player in available_players %}
-            <div class="player-card">
-                <div class="player-info">
-                    <strong>{{ player.name }}</strong>
-                    <span>{{ player.position }} - {{ player.nfl_team }}</span>
-                    {% if player.current_team %}
-                    <span class="previous-team">From: {{ player.current_team }}</span>
-                    {% endif %}
+    {% else %}
+    <div class="picks-complete">
+        <p>All expansion picks are complete!</p>
+        <form method="POST">
+            <input type="hidden" name="action" value="continue">
+            <button type="submit" class="btn btn-primary btn-lg">Continue to Draft Order</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="expansion-layout">
+        <div class="teams-sidebar">
+            <h3>Expansion Teams</h3>
+            {% for team in state.get_expansion_teams() %}
+            <div class="team-card {% if team.name == current_team %}active{% endif %}">
+                <div class="team-header">
+                    <span class="team-name">{{ team.name }}</span>
+                    <span class="pick-count">{{ team.expansion_picks|length }}/{{ state.config.expansion_picks_per_team }}</span>
                 </div>
-                <div class="pick-buttons">
-                    {% for team in expansion_teams %}
-                        {% set can_pick = team.expansion_picks|length < 4 %}
-                        {% set already_picked = False %}
-                        {% for pick_id in team.expansion_picks %}
-                            {% if pick_id == player.id %}
-                                {% set already_picked = True %}
-                            {% endif %}
-                        {% endfor %}
-                        {% if can_pick and not already_picked %}
-                        <form method="POST" style="display: inline;">
-                            <input type="hidden" name="team_name" value="{{ team.name }}">
-                            <input type="hidden" name="player_id" value="{{ player.id }}">
-                            <input type="hidden" name="action" value="add">
-                            <button type="submit" class="btn btn-sm btn-primary">{{ team.name }}</button>
-                        </form>
-                        {% endif %}
+                <div class="picked-players">
+                    {% for pick_id in team.expansion_picks %}
+                    {% set player = state.get_player_by_id(pick_id) %}
+                    {% if player %}
+                    <div class="picked-player">
+                        <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                        {{ player.name }}
+                    </div>
+                    {% endif %}
                     {% endfor %}
                 </div>
             </div>
             {% endfor %}
         </div>
-        {% else %}
-        <p class="empty-state">No available players. All players have been kept or picked.</p>
-        {% endif %}
-    </div>
-    {% else %}
-    <p class="empty-state">Expansion teams will be created automatically when you visit this page.</p>
-    {% endif %}
-</div>
-{% endblock %}
 
+        <div class="players-section">
+            <h3>Available Players</h3>
+            {% if current_team %}
+            <div class="search-box">
+                <input type="text" id="player-search" placeholder="Search players..." oninput="filterPlayers()">
+                <select id="position-filter" onchange="filterPlayers()">
+                    <option value="">All Positions</option>
+                    <option value="QB">QB</option>
+                    <option value="RB">RB</option>
+                    <option value="WR">WR</option>
+                    <option value="TE">TE</option>
+                    <option value="K">K</option>
+                    <option value="DEF">DEF</option>
+                </select>
+            </div>
+            <div class="player-list">
+                {% for player in nfl_players %}
+                {% if player.sleeper_id not in added_sleeper_ids %}
+                <div class="player-row"
+                     data-name="{{ player.name|lower }}"
+                     data-position="{{ player.position }}">
+                    <div class="player-info">
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="player-meta">
+                            <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                            {{ player.team or 'FA' }}
+                            {% if player.bye_week %}<span class="bye">BYE {{ player.bye_week }}</span>{% endif %}
+                        </span>
+                    </div>
+                    <form method="POST">
+                        <input type="hidden" name="action" value="pick">
+                        <input type="hidden" name="sleeper_id" value="{{ player.sleeper_id }}">
+                        <button type="submit" class="btn btn-sm btn-pick">Pick</button>
+                    </form>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-state">Expansion picks complete.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.expansion-page { max-width: 1100px; margin: 0 auto; }
+
+.on-the-clock {
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    color: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    text-align: center;
+    margin-bottom: 2rem;
+}
+.clock-label { font-size: 0.9rem; opacity: 0.9; }
+.clock-team { font-size: 1.8rem; font-weight: 700; margin: 0.5rem 0; }
+.clock-pick { font-size: 0.9rem; opacity: 0.9; }
+
+.picks-complete {
+    background: #e8f5e9;
+    padding: 2rem;
+    border-radius: 8px;
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.expansion-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 2rem;
+}
+
+.teams-sidebar h3 { margin-top: 0; }
+
+.team-card {
+    background: white;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+.team-card.active { border-color: #3498db; background: #e3f2fd; }
+
+.team-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+.team-name { font-weight: 600; }
+.pick-count { color: #666; font-size: 0.9rem; }
+
+.picked-player {
+    font-size: 0.85rem;
+    padding: 0.25rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.players-section h3 { margin-top: 0; }
+
+.search-box {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.search-box input {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+.search-box select {
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.player-list {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #eee;
+}
+.player-row:hover { background: #f5f5f5; }
+.player-row.hidden { display: none; }
+
+.player-info { display: flex; flex-direction: column; gap: 0.25rem; }
+.player-name { font-weight: 500; }
+.player-meta { font-size: 0.85rem; color: #666; display: flex; gap: 0.5rem; align-items: center; }
+
+.position-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: white;
+}
+.pos-QB { background: #e74c3c; }
+.pos-RB { background: #27ae60; }
+.pos-WR { background: #3498db; }
+.pos-TE { background: #f39c12; }
+.pos-K { background: #9b59b6; }
+.pos-DEF { background: #34495e; }
+
+.bye { color: #999; font-size: 0.8rem; }
+.btn-sm { padding: 0.25rem 0.75rem; font-size: 0.85rem; }
+.btn-pick { background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; }
+.btn-lg { padding: 0.75rem 2rem; font-size: 1.1rem; }
+.empty-state { color: #666; text-align: center; padding: 2rem; }
+
+@media (max-width: 768px) {
+    .expansion-layout { grid-template-columns: 1fr; }
+}
+</style>
+
+<script>
+function filterPlayers() {
+    const search = document.getElementById('player-search').value.toLowerCase();
+    const position = document.getElementById('position-filter').value;
+
+    document.querySelectorAll('.player-row').forEach(row => {
+        const name = row.dataset.name;
+        const pos = row.dataset.position;
+        let show = true;
+        if (search && !name.includes(search)) show = false;
+        if (position && pos !== position) show = false;
+        row.classList.toggle('hidden', !show);
+    });
+}
+</script>
+{% endblock %}

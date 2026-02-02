@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+
+{% block title %}Teams & Keepers - Fantasy Football Expansion Draft{% endblock %}
+
+{% block content %}
+<div class="teams-page">
+    <h2>Teams & Keepers</h2>
+    <p class="subtitle">Add {{ state.config.keepers_per_team }} keepers to each existing team</p>
+
+    <div class="teams-grid">
+        {% for team in state.get_existing_teams() %}
+        <div class="team-card">
+            <div class="team-header">
+                <h3>{{ team.name }}</h3>
+                <span class="keeper-count">{{ team.keepers|length }}/{{ state.config.keepers_per_team }}</span>
+            </div>
+            <div class="keeper-slots">
+                {% for i in range(state.config.keepers_per_team) %}
+                {% if i < team.keepers|length %}
+                {% set player = state.get_player_by_id(team.keepers[i]) %}
+                <div class="keeper-slot filled">
+                    <div class="player-info">
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="player-meta">
+                            <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                            {{ player.nfl_team }}
+                        </span>
+                    </div>
+                    <form method="POST" class="remove-form">
+                        <input type="hidden" name="action" value="remove_keeper">
+                        <input type="hidden" name="team_name" value="{{ team.name }}">
+                        <input type="hidden" name="player_id" value="{{ player.id }}">
+                        <button type="submit" class="btn-remove" title="Remove">×</button>
+                    </form>
+                </div>
+                {% else %}
+                <div class="keeper-slot empty" onclick="openPlayerModal('{{ team.name }}')">
+                    <span class="add-text">+ Add Keeper</span>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if state.get_expansion_teams() %}
+    <div class="expansion-teams-section">
+        <h3>Expansion Teams</h3>
+        <p class="note">Expansion teams will pick players after keepers are set.</p>
+        <div class="expansion-teams-list">
+            {% for team in state.get_expansion_teams() %}
+            <div class="expansion-team-tag">{{ team.name }}</div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="form-actions">
+        <form method="POST">
+            <input type="hidden" name="action" value="continue">
+            <button type="submit" class="btn btn-primary btn-lg" {% if not state.all_keepers_set() %}disabled{% endif %}>
+                Continue to Expansion Picks
+            </button>
+        </form>
+        {% if not state.all_keepers_set() %}
+        <p class="help-text">Fill all keeper slots to continue</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Player Search Modal -->
+<div id="player-modal" class="modal" style="display: none;">
+    <div class="modal-content modal-large">
+        <div class="modal-header">
+            <h4>Add Keeper to <span id="modal-team-name"></span></h4>
+            <button type="button" class="modal-close" onclick="closePlayerModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="search-box">
+                <input type="text" id="player-search" placeholder="Search players..." oninput="filterPlayers()">
+                <select id="position-filter" onchange="filterPlayers()">
+                    <option value="">All Positions</option>
+                    <option value="QB">QB</option>
+                    <option value="RB">RB</option>
+                    <option value="WR">WR</option>
+                    <option value="TE">TE</option>
+                    <option value="K">K</option>
+                    <option value="DEF">DEF</option>
+                </select>
+            </div>
+            <div class="player-list" id="player-list">
+                {% for player in nfl_players %}
+                <div class="player-row {% if player.sleeper_id in added_sleeper_ids %}taken{% endif %}"
+                     data-name="{{ player.name|lower }}"
+                     data-position="{{ player.position }}"
+                     data-sleeper-id="{{ player.sleeper_id }}">
+                    <div class="player-info">
+                        <span class="player-name">{{ player.name }}</span>
+                        <span class="player-meta">
+                            <span class="position-badge pos-{{ player.position }}">{{ player.position }}</span>
+                            {{ player.team or 'FA' }}
+                            {% if player.bye_week %}<span class="bye">BYE {{ player.bye_week }}</span>{% endif %}
+                        </span>
+                    </div>
+                    {% if player.sleeper_id in added_sleeper_ids %}
+                    <span class="taken-badge">Taken</span>
+                    {% else %}
+                    <button type="button" class="btn btn-sm btn-add" onclick="selectPlayer('{{ player.sleeper_id }}')">Add</button>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<form id="add-keeper-form" method="POST" style="display: none;">
+    <input type="hidden" name="action" value="add_keeper">
+    <input type="hidden" name="team_name" id="form-team-name">
+    <input type="hidden" name="sleeper_id" id="form-sleeper-id">
+</form>
+
+<style>
+.teams-page { max-width: 1200px; margin: 0 auto; }
+.subtitle { color: #666; margin-bottom: 2rem; }
+
+.teams-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.team-card {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.team-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #eee;
+}
+
+.team-header h3 { margin: 0; font-size: 1.1rem; }
+.keeper-count { color: #666; font-size: 0.9rem; }
+
+.keeper-slots { padding: 0.5rem; }
+
+.keeper-slot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem;
+    margin: 0.5rem 0;
+    border-radius: 6px;
+    min-height: 50px;
+}
+
+.keeper-slot.filled {
+    background: #e8f5e9;
+    border: 1px solid #c8e6c9;
+}
+
+.keeper-slot.empty {
+    background: #f5f5f5;
+    border: 2px dashed #ddd;
+    cursor: pointer;
+    justify-content: center;
+}
+
+.keeper-slot.empty:hover {
+    background: #eeeeee;
+    border-color: #3498db;
+}
+
+.add-text { color: #666; }
+
+.player-info { display: flex; flex-direction: column; gap: 0.25rem; }
+.player-name { font-weight: 500; }
+.player-meta { font-size: 0.85rem; color: #666; display: flex; gap: 0.5rem; align-items: center; }
+
+.position-badge {
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: white;
+}
+.pos-QB { background: #e74c3c; }
+.pos-RB { background: #27ae60; }
+.pos-WR { background: #3498db; }
+.pos-TE { background: #f39c12; }
+.pos-K { background: #9b59b6; }
+.pos-DEF { background: #34495e; }
+
+.btn-remove {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.expansion-teams-section {
+    background: #f8f9fa;
+    padding: 1.5rem;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+}
+.expansion-teams-section h3 { margin-top: 0; }
+.note { color: #666; margin-bottom: 1rem; }
+.expansion-teams-list { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.expansion-team-tag {
+    background: #e3f2fd;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+.form-actions { text-align: center; }
+.btn-lg { padding: 0.75rem 2rem; font-size: 1.1rem; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.help-text { color: #666; margin-top: 0.5rem; font-size: 0.9rem; }
+
+/* Modal */
+.modal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+.modal-content {
+    background: white;
+    border-radius: 8px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+.modal-large { width: 90%; max-width: 600px; }
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    border-bottom: 1px solid #eee;
+}
+.modal-header h4 { margin: 0; }
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: #666;
+}
+.modal-body { padding: 1rem; overflow-y: auto; flex: 1; }
+
+.search-box {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.search-box input {
+    flex: 1;
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+.search-box select {
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.player-list { max-height: 400px; overflow-y: auto; }
+.player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem;
+    border-bottom: 1px solid #eee;
+}
+.player-row:hover { background: #f5f5f5; }
+.player-row.taken { opacity: 0.5; }
+.player-row.hidden { display: none; }
+.taken-badge { color: #999; font-size: 0.85rem; }
+.bye { color: #999; font-size: 0.8rem; }
+.btn-sm { padding: 0.25rem 0.75rem; font-size: 0.85rem; }
+.btn-add { background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; }
+</style>
+
+<script>
+let currentTeam = '';
+
+function openPlayerModal(teamName) {
+    currentTeam = teamName;
+    document.getElementById('modal-team-name').textContent = teamName;
+    document.getElementById('player-modal').style.display = 'flex';
+    document.getElementById('player-search').value = '';
+    document.getElementById('position-filter').value = '';
+    filterPlayers();
+}
+
+function closePlayerModal() {
+    document.getElementById('player-modal').style.display = 'none';
+}
+
+function filterPlayers() {
+    const search = document.getElementById('player-search').value.toLowerCase();
+    const position = document.getElementById('position-filter').value;
+
+    document.querySelectorAll('.player-row').forEach(row => {
+        const name = row.dataset.name;
+        const pos = row.dataset.position;
+        let show = true;
+        if (search && !name.includes(search)) show = false;
+        if (position && pos !== position) show = false;
+        row.classList.toggle('hidden', !show);
+    });
+}
+
+function selectPlayer(sleeperId) {
+    document.getElementById('form-team-name').value = currentTeam;
+    document.getElementById('form-sleeper-id').value = sleeperId;
+    document.getElementById('add-keeper-form').submit();
+}
+
+document.getElementById('player-modal').addEventListener('click', function(e) {
+    if (e.target === this) closePlayerModal();
+});
+</script>
+{% endblock %}

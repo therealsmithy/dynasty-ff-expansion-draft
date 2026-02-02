@@ -1,12 +1,21 @@
 {
-  "current_phase": "players",
+  "config": {
+    "num_existing_teams": 8,
+    "num_expansion_teams": 2,
+    "keepers_per_team": 4,
+    "expansion_picks_per_team": 4
+  },
+  "current_phase": "keepers",
   "draft_order": [],
   "current_pick": 0,
   "teams": [
     {
       "name": "Team 1",
       "type": "existing",
-      "keepers": [],
+      "keepers": [
+        "3436c08d-c7f7-4bbf-9c37-d154271c7a5a",
+        "f6569367-54a2-4654-ae8f-b24af3da76de"
+      ],
       "expansion_picks": [],
       "draft_picks": []
     },
@@ -60,24 +69,43 @@
       "draft_picks": []
     },
     {
-      "name": "Expansion Team 1",
+      "name": "Expansion 1",
       "type": "expansion",
       "keepers": [],
       "expansion_picks": [],
       "draft_picks": []
     },
     {
-      "name": "Expansion Team 2",
+      "name": "Expansion 2",
       "type": "expansion",
       "keepers": [],
       "expansion_picks": [],
       "draft_picks": []
     }
   ],
-  "players": [],
-  "expansion_pick_order": [
-    "Expansion Team 1",
-    "Expansion Team 2"
+  "players": [
+    {
+      "name": "Aaron Rodgers",
+      "position": "QB",
+      "nfl_team": "PIT",
+      "current_team": "Team 1",
+      "status": "kept",
+      "draft_pick_number": null,
+      "id": "3436c08d-c7f7-4bbf-9c37-d154271c7a5a",
+      "bye_week": 5,
+      "sleeper_id": "96"
+    },
+    {
+      "name": "Andy Dalton",
+      "position": "QB",
+      "nfl_team": "CAR",
+      "current_team": "Team 1",
+      "status": "kept",
+      "draft_pick_number": null,
+      "id": "f6569367-54a2-4654-ae8f-b24af3da76de",
+      "bye_week": 14,
+      "sleeper_id": "829"
+    }
   ],
   "expansion_current_pick": 0
 }
